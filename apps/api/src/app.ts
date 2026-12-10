@@ -1,7 +1,10 @@
 import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
+import { authRouter } from "./auth/routes.js";
+import { chatRouter } from "./chat/routes.js";
 import { pool } from "./db.js";
+import { documentsRouter } from "./documents/routes.js";
 import { errorHandler, notFound } from "./http.js";
 
 export function createApp() {
@@ -19,7 +22,9 @@ export function createApp() {
     res.json({ ok: true });
   });
 
-  // Feature routers (auth, documents, chat) are mounted here.
+  app.use("/auth", authRouter);
+  app.use("/documents", documentsRouter);
+  app.use("/conversations", chatRouter);
 
   app.use(notFound);
   app.use(errorHandler);
