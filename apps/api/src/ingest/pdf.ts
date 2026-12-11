@@ -108,7 +108,13 @@ function renderPage(number: number, lines: Line[]): ExtractedPage {
   let i = 0;
   while (i < lines.length) {
     let j = i;
-    while (j < lines.length && lines[j]!.cells.length >= 2) j++;
+    while (j < lines.length) {
+      if (lines[j]!.cells.length >= 2) j++;
+      // A one-cell line between two table rows is a cell that wrapped onto a
+      // second line ("Customer portal" / "redesign"), not the end of the table.
+      else if (j > i && (lines[j + 1]?.cells.length ?? 0) >= 2) j++;
+      else break;
+    }
 
     if (j - i >= MIN_TABLE_ROWS) {
       const block = lines.slice(i, j);

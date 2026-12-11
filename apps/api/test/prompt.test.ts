@@ -28,6 +28,14 @@ describe("resolveCitations", () => {
     expect(citations[0]!.quote).toBe("Rent is 1,200 EUR per month.");
   });
 
+  it("quotes the table row holding the number, not a sentence that shares filler words", () => {
+    const table = source(
+      "All amounts are in euros and are due on the first day of each month.\n\n| Item | Monthly amount | Due date |\n| --- | --- | --- |\n| Base rent | 1,450 | 1st |\n| Parking space P12 | 120 | 1st |",
+    );
+    const { citations } = resolveCitations("The parking charge is 120 euros, due on the 1st of each month [1].", [table]);
+    expect(citations[0]!.quote).toBe("| Parking space P12 | 120 | 1st |");
+  });
+
   it("returns no citations for an uncited answer", () => {
     expect(resolveCitations("Rent is probably around 1,000.", sources).citations).toEqual([]);
   });

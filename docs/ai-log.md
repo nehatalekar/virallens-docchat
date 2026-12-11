@@ -35,3 +35,20 @@ pass would delete everything from `<` to the next `>`, silently dropping table c
 
 **Caught:** reading the converter back before moving on. **Fix:** entities are decoded
 exactly once, after all tag handling, so literal `<` can't be mistaken for markup.
+
+## 4. Tuning a cutoff on too little data
+
+After the first end-to-end run, the off-topic question "What is the parental leave policy?"
+scored 0.257 against the expense policy, just above the 0.25 cutoff. The AI's fix was to
+raise the cutoff to 0.30, which neatly separated the nine questions it had measured.
+
+The next run showed the cost: "Can I keep a cat in the flat?" was refused, although the lease
+says "Pets are not allowed without written permission". Its best chunk scored 0.29, because
+that lease page covers parties, address, notice and pets in one chunk. Right and wrong
+answers overlapped (0.28 vs 0.26), so *no* threshold could separate them; the AI had fitted
+a number to a tiny sample.
+
+**Caught:** by the end-to-end test, which asks questions whose answers are known to be in the
+documents. **Fix:** the cutoff went down to 0.20 and now only drops obvious noise. Deciding
+whether the sources answer the question is left to the model's NOT_FOUND rule plus the rule
+that an uncited answer is never shown.

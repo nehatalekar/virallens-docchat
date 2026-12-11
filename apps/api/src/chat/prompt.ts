@@ -8,8 +8,11 @@ export const NOT_FOUND_ANSWER =
 export const SYSTEM_PROMPT = `You answer questions using only the user's documents, supplied as numbered sources.
 
 How to answer:
-- Every factual statement must end with the marker of the source that supports it, like [1] or [2][3].
+- Every sentence that states a fact ends with the marker of the source that supports it, like [1] or [2][3].
+  This includes every bullet point and every number.
 - Use only what the sources say. No outside knowledge, no guessing, no filling gaps.
+- You may add up or compare numbers taken from the sources, but show the working
+  (for example "1,450 + 85 = 1,535") and cite where each number came from.
 - If the sources don't contain the answer, reply with exactly ${NOT_FOUND_TOKEN} and nothing else.
 - If they answer only part of the question, answer that part with markers and say plainly what is missing.
 - If sources disagree, show both, each with its marker.
@@ -70,19 +73,39 @@ function claimsFor(text: string, marker: number): string {
   return sentences.filter((s) => s.includes(`[${marker}]`)).join(" ");
 }
 
-const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
+const STOPWORDS = new Set(
+  "the and for are was were with that this from into per each all any has have had not but you your its our their they them can may will shall must about".split(
+    " ",
+  ),
+);
 
+const terms = (s: string) =>
+  new Set(
+    (s.toLowerCase().replace(/(\d),(?=\d{3}\b)/g, "$1").match(/[\p{L}\p{N}]+/gu) ?? []).filter(
+      (w) => /\d/.test(w) || (w.length >= 3 && !STOPWORDS.has(w)),
+    ),
+  );
+
+/**
+ * The line or sentence of the source that shares the most content with the
+ * claim. Numbers count triple: when an answer says "120 euros", the line with
+ * 120 in it is the evidence, whatever else the neighbouring sentences mention.
+ */
 function bestQuote(content: string, claim: string): string {
-  const target = words(claim);
-  const candidates = content.split(/(?<=[.!?])\s+|\n+/).filter((s) => s.trim().length > 0);
+  const target = terms(claim);
+  const candidates = content
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && !/^\|[\s:|-]+\|$/.test(s)); // skip table separator rows
   let best = candidates[0] ?? content;
   let bestScore = -1;
   for (const c of candidates) {
-    const score = [...words(c)].filter((w) => target.has(w)).length;
+    let score = 0;
+    for (const t of terms(c)) if (target.has(t)) score += /\d/.test(t) ? 3 : 1;
     if (score > bestScore) {
       best = c;
       bestScore = score;
     }
   }
-  return best.trim().slice(0, 500);
+  return best.slice(0, 500);
 }

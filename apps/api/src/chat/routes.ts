@@ -12,10 +12,13 @@ import { retrieve, type Source } from "./retrieve.js";
 
 const TOP_K = 8;
 const HISTORY_MESSAGES = 6;
-// Below this cosine similarity a chunk is treated as off-topic and not shown
-// to the model. A starting value for text-embedding-3-small; see the README
-// for how it was checked against real questions.
-const MIN_SIMILARITY = 0.25;
+// Chunks below this cosine similarity are dropped before the model sees them.
+// It only filters obvious noise: measured with text-embedding-3-small on the
+// test documents, a correct answer scored as low as 0.28 ("Are pets allowed?"
+// against a lease page covering several topics) while an off-topic question
+// scored 0.26. The ranges overlap, so no threshold can decide relevance. That
+// decision is the model's NOT_FOUND rule plus the requirement to cite.
+const MIN_SIMILARITY = 0.2;
 
 const uuid = z.string().uuid("Not found");
 const newMessage = z.object({ content: z.string().trim().min(1, "Type a question").max(4000) });
