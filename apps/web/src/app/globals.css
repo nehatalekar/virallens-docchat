@@ -7,3 +7,7 @@
 body {
   @apply bg-zinc-50 text-zinc-900 antialiased;
 }
+
+.hl {
+  @apply rounded-sm bg-amber-100 ring-1 ring-amber-200;
+}
