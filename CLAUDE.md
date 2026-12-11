@@ -30,4 +30,4 @@ Chat-with-your-documents app. TypeScript everywhere: `apps/web` (Next.js + Tailw
 
 - `docker compose up --build`: everything (db, api on :4000, web on :3000)
 - `npm run dev`: api + web locally against the compose db
-- `npm test`: API tests (need a running db)
+- `npm test`: unit tests; the API tests also run when `TEST_DATABASE_URL` points at a pgvector db
