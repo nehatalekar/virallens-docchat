@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
@@ -45,12 +45,46 @@ documentsRouter.get("/", async (req, res) => {
 });
 
 documentsRouter.post("/", upload.single("file"), async (req, res) => {
-  const userId = userIdOf(req);
-  if (!req.file) throw new HttpError(400, "Choose a file to upload");
   const { documentId } = uploadBody.parse(req.body ?? {});
+  const result = await acceptUpload(userIdOf(req), req.file, documentId);
+  res.status(result.duplicate ? 200 : 202).json(result);
+});
 
-  const filename = decodeUploadName(req.file.originalname);
-  const data = req.file.buffer;
+// Hosted, the web app's proxy can't carry large files (Vercel caps request
+// bodies at 4.5 MB). The browser asks for a ticket through the proxy, then
+// sends the file straight to the API with it: see `directUploadRouter`.
+documentsRouter.post("/upload-ticket", async (req, res) => {
+  const userId = userIdOf(req);
+  const { documentId } = uploadBody.parse(req.body ?? {});
+  if (!config.PUBLIC_API_URL) {
+    res.json({ url: null });
+    return;
+  }
+  if (documentId) {
+    const { rowCount } = await pool.query("select 1 from documents where id = $1 and user_id = $2", [documentId, userId]);
+    if (!rowCount) throw new HttpError(404, "Not found");
+  }
+  const ticket = randomBytes(32).toString("base64url");
+  await pool.query("delete from upload_tickets where expires_at < now()");
+  await pool.query(
+    `insert into upload_tickets (token_hash, user_id, document_id, expires_at)
+     values ($1, $2, $3, now() + interval '${TICKET_MINUTES} minutes')`,
+    [hashTicket(ticket), userId, documentId ?? null],
+  );
+  res.json({ url: new URL("/uploads", config.PUBLIC_API_URL).toString(), ticket });
+});
+
+type UploadResult = { documentId: string; versionId: string; version: number; duplicate: boolean };
+
+/** Stores an uploaded file as a new document or a new version of one, and queues it. */
+async function acceptUpload(
+  userId: string,
+  file: Express.Multer.File | undefined,
+  documentId: string | undefined,
+): Promise<UploadResult> {
+  if (!file) throw new HttpError(400, "Choose a file to upload");
+  const filename = decodeUploadName(file.originalname);
+  const data = file.buffer;
   if (data.length === 0) throw new HttpError(400, "That file is empty");
   const kind = detectKind(filename, data);
   const sha256 = createHash("sha256").update(data).digest("hex");
@@ -102,8 +136,55 @@ documentsRouter.post("/", upload.single("file"), async (req, res) => {
   });
 
   if (!result.duplicate) wakeWorker();
-  res.status(result.duplicate ? 200 : 202).json(result);
+  return result;
+}
+
+const TICKET_MINUTES = 5;
+const hashTicket = (ticket: string) => createHash("sha256").update(ticket).digest("hex");
+
+/**
+ * POST /uploads with `Authorization: Bearer <ticket>`. No cookie: the browser
+ * calls this cross-origin, and the ticket is the only credential. It is used
+ * up before the file is read, so it works exactly once.
+ */
+export const directUploadRouter = Router();
+
+directUploadRouter.use((req, res, next) => {
+  const origin = req.get("origin");
+  if (config.WEB_ORIGIN && origin === config.WEB_ORIGIN) {
+    res.set("Access-Control-Allow-Origin", origin);
+    res.set("Vary", "Origin");
+    res.set("Access-Control-Allow-Methods", "POST");
+    res.set("Access-Control-Allow-Headers", "Authorization");
+    res.set("Access-Control-Max-Age", "600");
+  }
+  if (req.method === "OPTIONS") {
+    res.status(204).end();
+    return;
+  }
+  next();
 });
+
+directUploadRouter.post(
+  "/",
+  async (req, res, next) => {
+    const ticket = /^Bearer (\S+)$/.exec(req.get("authorization") ?? "")?.[1];
+    if (!ticket) return next(new HttpError(401, "Upload link missing. Try again"));
+    const { rows } = await pool.query<{ user_id: string; document_id: string | null }>(
+      "delete from upload_tickets where token_hash = $1 and expires_at > now() returning user_id, document_id",
+      [hashTicket(ticket)],
+    );
+    if (!rows[0]) return next(new HttpError(401, "Upload link expired. Try again"));
+    req.userId = rows[0].user_id;
+    res.locals.documentId = rows[0].document_id ?? undefined;
+    next();
+  },
+  upload.single("file"),
+  async (req, res) => {
+    const result = await acceptUpload(userIdOf(req), req.file, res.locals.documentId as string | undefined);
+    res.status(result.duplicate ? 200 : 202).json(result);
+  },
+);
 
 documentsRouter.get("/versions/:versionId/pages/:page", async (req, res) => {
   const versionId = uuid.parse(req.params.versionId);

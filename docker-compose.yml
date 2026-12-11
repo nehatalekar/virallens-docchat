@@ -25,6 +25,9 @@ services:
       OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4.1-mini}
       OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+      WEB_ORIGIN: ${WEB_ORIGIN:-}
+      PROXY_SECRET: ${PROXY_SECRET:-}
       PORT: 4000
     depends_on:
       db:
@@ -38,6 +41,7 @@ services:
       dockerfile: apps/web/Dockerfile
     environment:
       API_URL: http://api:4000
+      PROXY_SECRET: ${PROXY_SECRET:-}
     depends_on:
       - api
     ports:

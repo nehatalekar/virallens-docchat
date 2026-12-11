@@ -59,6 +59,8 @@ export type Message = {
   citations: Citation[];
 };
 
+export type UploadResult = { documentId: string; version: number; duplicate: boolean };
+
 export type Conversation = { id: string; title: string; updated_at: string };
 
 export const api = {
@@ -70,14 +72,24 @@ export const api = {
   logout: () => request<void>("/auth/logout", { method: "POST" }),
 
   documents: () => request<{ documents: DocumentRow[] }>("/documents"),
-  upload: (file: File, documentId?: string) => {
+  upload: async (file: File, documentId?: string) => {
+    // Hosted, large files can't go through the web server's proxy, so the API
+    // hands out a one-time ticket and the file goes to it directly. Locally
+    // the API returns no URL and the proxy carries the upload as usual.
+    const { url, ticket } = await request<{ url: string | null; ticket?: string }>("/documents/upload-ticket", {
+      method: "POST",
+      body: JSON.stringify({ documentId }),
+    });
     const form = new FormData();
     form.append("file", file);
-    if (documentId) form.append("documentId", documentId);
-    return request<{ documentId: string; version: number; duplicate: boolean }>("/documents", {
-      method: "POST",
-      body: form,
-    });
+    if (!url) {
+      if (documentId) form.append("documentId", documentId);
+      return request<UploadResult>("/documents", { method: "POST", body: form });
+    }
+    const res = await fetch(url, { method: "POST", headers: { authorization: `Bearer ${ticket}` }, body: form });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(res.status, body?.error ?? "Upload failed");
+    return body as UploadResult;
   },
   deleteDocument: (id: string) => request<void>(`/documents/${id}`, { method: "DELETE" }),
   page: (versionId: string, page: number) =>

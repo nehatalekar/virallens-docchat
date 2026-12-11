@@ -4,13 +4,14 @@ import helmet from "helmet";
 import { authRouter } from "./auth/routes.js";
 import { chatRouter } from "./chat/routes.js";
 import { pool } from "./db.js";
-import { documentsRouter } from "./documents/routes.js";
+import { directUploadRouter, documentsRouter } from "./documents/routes.js";
 import { errorHandler, notFound } from "./http.js";
 
 export function createApp() {
   const app = express();
 
-  // The web app proxies /api/* to us, so we sit behind exactly one hop.
+  // Locally the web app's proxy is the one hop in front of us. Hosted there is
+  // also a load balancer; see client-ip.ts for how the visitor is found then.
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use(helmet());
@@ -23,6 +24,7 @@ export function createApp() {
   });
 
   app.use("/auth", authRouter);
+  app.use("/uploads", directUploadRouter);
   app.use("/documents", documentsRouter);
   app.use("/conversations", chatRouter);
 

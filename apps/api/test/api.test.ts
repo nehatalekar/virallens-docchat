@@ -93,6 +93,33 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("API against a real database", (
       expect(own.body.content).toBe("secret page");
     });
 
+    it("accepts a direct upload once per ticket, and only from the web app's origin", async () => {
+      const issued = await alice.post("/documents/upload-ticket").send({}).expect(200);
+      expect(issued.body.url).toBe("http://api.example.test/uploads");
+
+      const preflight = await request(app).options("/uploads").set("Origin", "http://web.example.test").expect(204);
+      expect(preflight.headers["access-control-allow-origin"]).toBe("http://web.example.test");
+      const foreign = await request(app).options("/uploads").set("Origin", "http://evil.example.test").expect(204);
+      expect(foreign.headers["access-control-allow-origin"]).toBeUndefined();
+
+      const send = () =>
+        request(app)
+          .post("/uploads")
+          .set("Authorization", `Bearer ${issued.body.ticket}`)
+          .attach("file", Buffer.from("Parking is 120 per month."), "Direct.txt");
+      const first = await send().expect(202);
+      await send().expect(401);
+      await request(app).post("/uploads").attach("file", Buffer.from("x"), "x.txt").expect(401);
+
+      const docs = await alice.get("/documents").expect(200);
+      expect(docs.body.documents.map((d: { id: string }) => d.id)).toContain(first.body.documentId);
+    });
+
+    it("won't issue a ticket for another user's document", async () => {
+      const mine = await alice.post("/documents").attach("file", Buffer.from("Only mine."), "Private.txt").expect(202);
+      await bob.post("/documents/upload-ticket").send({ documentId: mine.body.documentId }).expect(404);
+    });
+
     it("deletes everything and redacts answers that cited the document", async () => {
       const { rows: userRows } = await pool.query("select user_id from documents where id = $1", [documentId]);
       const userId = userRows[0].user_id;

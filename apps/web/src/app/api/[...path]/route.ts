@@ -26,6 +26,11 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
   });
   const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (clientIp) headers.set("x-forwarded-for", clientIp);
+  // Proves to the API that this request came through us, so it can trust the
+  // visitor address above (see apps/api/src/client-ip.ts). Never pass on a
+  // value the browser sent.
+  headers.delete("x-proxy-secret");
+  if (process.env.PROXY_SECRET) headers.set("x-proxy-secret", process.env.PROXY_SECRET);
 
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const upstream = await fetch(target, {

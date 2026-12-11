@@ -54,6 +54,75 @@ docker run -d --name docchat-test-db -e POSTGRES_PASSWORD=test -p 55432:5432 pgv
 TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/docchat_test npm test
 ```
 
+## Deploy
+
+The hosted version runs on three free services: **Neon** (Postgres with pgvector),
+**Render** (the API, from its Dockerfile) and **Vercel** (the web app).
+
+```
+ Browser ──► Vercel (web) ──/api/*──► Render (API + worker) ──► Neon (Postgres)
+    │                                   ▲
+    └──── file uploads, with a ticket ──┘
+```
+
+Vercel caps a request body at 4.5 MB, below the 25 MB upload limit. So the browser asks
+the API for a single-use upload ticket (valid 5 minutes) through the web app, then sends
+the file straight to the API with it. The API accepts that cross-origin request only from
+the web app's address (`WEB_ORIGIN`). Everything else, including the session cookie,
+stays behind the web app's proxy. Locally `PUBLIC_API_URL` is empty and uploads go
+through the proxy as before.
+
+Behind Render's load balancer the API can't see the visitor's address, which the login
+rate limit needs. The web app sends it along with a shared secret (`PROXY_SECRET`), and
+the API trusts the address only when the secret matches.
+
+### Steps
+
+Generate a random secret first; it is used in steps 2 and 3:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
+```
+
+1. **Neon.** Create a project, choosing the region closest to you. In **Connect**, turn
+   connection pooling **off** and copy the connection string (it ends in
+   `?sslmode=require`). The migrations enable pgvector themselves.
+2. **Render.** New → Web Service → this repository.
+   - Language **Docker**, Dockerfile path `apps/api/Dockerfile`, build context `.`
+   - Instance type **Free**, the same region as Neon, health check path `/health`
+   - Environment variables:
+
+     | Name | Value |
+     |---|---|
+     | `DATABASE_URL` | the Neon connection string |
+     | `OPENAI_API_KEY` | your key |
+     | `COOKIE_SECURE` | `true` |
+     | `PROXY_SECRET` | the secret |
+     | `PUBLIC_API_URL` | this service's address, e.g. `https://virallens-docchat-api.onrender.com` |
+     | `WEB_ORIGIN` | leave for now; set in step 4 |
+
+   Deploy, then open `PUBLIC_API_URL/health`. It should say `{"ok":true}`.
+3. **Vercel.** Add New → Project → this repository. Set **Root Directory** to `apps/web`;
+   the framework is detected as Next.js. Environment variables:
+
+   | Name | Value |
+   |---|---|
+   | `API_URL` | the Render address from step 2 |
+   | `PROXY_SECRET` | the same secret |
+
+   Deploy. Under Settings → Functions, pick the region closest to the Render one, and leave
+   Fluid Compute on (the default): it allows the 5-minute duration that answers need while
+   Render wakes up.
+4. **Back on Render,** set `WEB_ORIGIN` to the Vercel production address, e.g.
+   `https://virallens-docchat.vercel.app`, with no trailing slash. Saving redeploys.
+
+Then open the Vercel address, create an account, upload a file and ask a question.
+
+**Free-tier limits.** Render's free instance sleeps after 15 minutes without traffic. The
+first request after that takes about a minute while it starts, and processing of queued
+files pauses while it sleeps. It also has 512 MB of memory, so a very large PDF may fail
+to process there.
+
 ---
 
 ## How it works
@@ -196,6 +265,10 @@ holds a copy of a file the user has deleted.
 - **No ORM.** Plain parameterised SQL next to the code that uses it. The privacy rule
   ("always filter by user id") is visible in every query.
 - **Streaming.** Answers appear as they are written. The cost is described under Risks.
+- **Direct uploads with a ticket, hosted.** Vercel can't pass files over 4.5 MB through
+  its proxy. A single-use ticket keeps the session cookie on one site and adds no
+  third-party storage service. The cost is a second address (the API's) that the browser
+  talks to, limited to that one route and the web app's origin.
 
 ### Similarity measurements
 
@@ -273,7 +346,8 @@ decide relevance. This is a small sample, not an evaluation.
 6. **Cost and abuse.** Every question costs an OpenAI call and every upload costs
    embeddings. There are rate limits but no per-user quota or spending cap.
 7. **Scale limits.** One API process does both requests and ingestion. A 2,000-page upload
-   takes a while and competes with chat for CPU. Fine for a demo, not for many users.
+   takes a while and competes with chat for CPU. On Render's free tier it also has 512 MB
+   of memory and sleeps when idle. Fine for a demo, not for many users.
 
 ---
 

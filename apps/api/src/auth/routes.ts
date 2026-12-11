@@ -1,6 +1,7 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
+import { clientIp } from "../client-ip.js";
 import { pool } from "../db.js";
 import { HttpError } from "../http.js";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "./password.js";
@@ -16,6 +17,7 @@ const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
   skipSuccessfulRequests: true,
+  keyGenerator: clientIp,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: "Too many attempts. Try again in a few minutes" },

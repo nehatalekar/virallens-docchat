@@ -8,6 +8,9 @@ export default defineConfig({
     env: {
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgres://unused@localhost:5432/unused",
       OPENAI_API_KEY: "sk-test-not-used",
+      PUBLIC_API_URL: "http://api.example.test",
+      WEB_ORIGIN: "http://web.example.test",
+      PROXY_SECRET: "test-proxy-secret-0123456789",
     },
   },
 });
