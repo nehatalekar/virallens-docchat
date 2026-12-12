@@ -4,9 +4,7 @@ Upload your documents and ask questions about them. Every answer cites the docum
 page it came from, and when the documents don't contain the answer, DocChat says so
 instead of guessing.
 
-**Live:** https://virallens-docchat-omega.vercel.app. Create an account to try it. The API runs
-on Render's free plan and sleeps after 15 minutes idle, so the first request after a break
-can take about a minute.
+**Live:** https://virallens-docchat-omega.vercel.app (no setup needed, see [Try it online](#try-it-online))
 
 **Demo video:** [docs/demo.mp4](docs/demo.mp4)
 
@@ -17,7 +15,18 @@ can take about a minute.
 
 ---
 
-## Run it
+## Try it online
+
+1. Open https://virallens-docchat-omega.vercel.app and create an account. Any email works;
+   it isn't verified.
+2. Drop a PDF, Word, text or Markdown file on the Documents panel, or click Upload.
+3. When the file shows "v1", ask a question. Click a source number to see the page the
+   answer came from.
+
+The API runs on Render's free plan and sleeps after 15 minutes idle, so the first request
+after a break can take about a minute.
+
+## Run it locally (optional)
 
 You need Docker and an OpenAI API key.
 
