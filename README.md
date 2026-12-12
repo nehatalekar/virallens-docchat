@@ -4,6 +4,10 @@ Upload your documents and ask questions about them. Every answer cites the docum
 page it came from, and when the documents don't contain the answer, DocChat says so
 instead of guessing.
 
+**Live:** https://virallens-docchat-omega.vercel.app. Create an account to try it. The API runs
+on Render's free plan and sleeps after 15 minutes idle, so the first request after a break
+can take about a minute.
+
 - **Stack:** TypeScript throughout. Next.js 15 + Tailwind (web), Express 5 (API),
   Postgres 16 + pgvector, OpenAI (`gpt-4.1-mini` for answers, `text-embedding-3-small`
   for search).
@@ -320,9 +324,11 @@ decide relevance. This is a small sample, not an evaluation.
 
 ## Biggest risks
 
-1. **A cited answer can still be wrong.** The citation rule guarantees every fact points at a
-   source, not that the source says it. The model could misread a table or combine two
-   rows. Mitigations: tables keep their headers, numbers must be copied exactly, and the
+1. **A cited answer can still be wrong, or partly uncited.** The prompt asks for a citation on
+   every factual sentence, but the code only checks that an answer has at least one valid
+   citation. In testing, an answer stated two facts from the same file and cited only the
+   second. And a citation shows where a claim came from, not that the source says it: the
+   model could misread a table or combine two rows. Mitigations: tables keep their headers, numbers must be copied exactly, and the
    highlighted quote lets the user check in one click. The real fix is an automatic check
    that each cited sentence is supported by its quote, plus the evaluation set.
 2. **Table extraction is heuristic.** It works on regular tables. Merged cells, tables split
