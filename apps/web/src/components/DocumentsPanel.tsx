@@ -114,7 +114,7 @@ export function DocumentsPanel({ onUnauthorized }: { onUnauthorized: () => void 
       )}
       {uploading > 0 && <p className="mx-4 mb-3 text-xs text-zinc-500">Uploading {uploading} file(s)…</p>}
 
-      <div className="flex-1 overflow-y-auto px-2 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
         {docs === null && <p className="px-2 text-sm text-zinc-500">Loading…</p>}
         {docs?.length === 0 && (
           <div className="mx-2 rounded-lg border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-500">

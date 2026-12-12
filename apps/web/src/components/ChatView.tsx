@@ -106,7 +106,7 @@ export function ChatView({ conversationId, ensureConversation, onActivity, onUna
   const empty = messages.length === 0 && !pending;
   return (
     <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-2xl space-y-6 px-6 py-8">
           {empty && (
             <div className="pt-16 text-center">

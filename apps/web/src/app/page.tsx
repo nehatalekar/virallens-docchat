@@ -56,8 +56,8 @@ export default function Home() {
   }
 
   return (
-    <main className="grid h-screen grid-cols-[240px_1fr_300px] overflow-hidden">
-      <aside className="border-r border-zinc-200 bg-zinc-50">
+    <main className="grid h-dvh grid-cols-[240px_1fr_300px] grid-rows-[minmax(0,1fr)] overflow-hidden">
+      <aside className="min-h-0 border-r border-zinc-200 bg-zinc-50">
         <Sidebar
           conversations={conversations}
           activeId={activeId}
@@ -67,7 +67,7 @@ export default function Home() {
           onLogout={() => void logout()}
         />
       </aside>
-      <section className="min-w-0 bg-white">
+      <section className="min-h-0 min-w-0 bg-white">
         <ChatView
           conversationId={activeId}
           ensureConversation={ensureConversation}
@@ -75,7 +75,7 @@ export default function Home() {
           onUnauthorized={toLogin}
         />
       </section>
-      <aside className="border-l border-zinc-200 bg-zinc-50">
+      <aside className="min-h-0 border-l border-zinc-200 bg-zinc-50">
         <DocumentsPanel onUnauthorized={toLogin} />
       </aside>
     </main>

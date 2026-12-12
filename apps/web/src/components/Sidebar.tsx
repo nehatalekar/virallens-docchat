@@ -24,7 +24,7 @@ export function Sidebar({ conversations, activeId, email, onSelect, onDelete, on
         </button>
       </div>
 
-      <ul className="flex-1 space-y-0.5 overflow-y-auto px-2">
+      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
         {conversations.map((c) => (
           <li key={c.id} className="group relative">
             <button
