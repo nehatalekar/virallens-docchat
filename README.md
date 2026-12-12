@@ -8,6 +8,8 @@ instead of guessing.
 on Render's free plan and sleeps after 15 minutes idle, so the first request after a break
 can take about a minute.
 
+**Demo video:** [docs/demo.mp4](docs/demo.mp4)
+
 - **Stack:** TypeScript throughout. Next.js 15 + Tailwind (web), Express 5 (API),
   Postgres 16 + pgvector, OpenAI (`gpt-4.1-mini` for answers, `text-embedding-3-small`
   for search).
